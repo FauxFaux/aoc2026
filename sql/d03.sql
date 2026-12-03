@@ -26,10 +26,26 @@ as (select 1, 0
 select sum(c)
 from reo;
 
+-- p2, much more sensible cross join
+select sum(c) from (
+select dx,dy,
+       (select count(1)
+        from trees o
+        where exists (select 1 from trees i where i.x=o.x+dx and i.y=o.y+dy)
+          and exists (select 1 from trees i where i.x=o.x+dx-dy and i.y=o.y+dy+dx)
+          and exists (select 1 from trees i where i.x=o.x-dy and i.y=o.y+dx)) c
+from range(0,145) dx
+cross join range(1,145) dy
+where c > 0
+);
+
+
+-- set variable dx=0;
+-- set variable dy=4;
 -- select x,y,
---        (exists (select 1 from trees i where i.x=o.x+4 and i.y=o.y)
---            and exists (select 1 from trees i where i.x=o.x+4 and i.y=o.y+4)
---            and exists (select 1 from trees i where i.x=o.x and i.y=o.y+4)
+--        (exists (select 1 from trees i where i.x=o.x+$dx and i.y=o.y+$dy)
+--            and exists (select 1 from trees i where i.x=o.x+$dx-$dy and i.y=o.y+$dy+$dx)
+--            and exists (select 1 from trees i where i.x=o.x-$dy and i.y=o.y+$dx)
 --            ) from trees o;
 --
 -- select count(1)

@@ -3,6 +3,9 @@ select row_number() over () ln, regexp_split_to_array(v, '') line
 from (select regexp_split_to_table(trim(content), '\n') v
       from read_text('sql/d04.csv'));
 
+-- p2
+create or replace table lines as
+select 1 ln, regexp_split_to_array(regexp_replace((select content from read_text('sql/d04.csv')), '\n', '', 'g'), '') line;
 
 set variable p to regexp_split_to_array('rgbrgbrgbr', '');
 -- set variable p to ['?','r','v'];
@@ -30,7 +33,7 @@ select generate_subscripts(line, 1) i, unnest(line) v
   order by g
 )
 ) cand
-from lines, range(1,10) md;
+from lines, range(1,2000) md;
 
 select sum(mins) from (
 select ln,min(md) mins

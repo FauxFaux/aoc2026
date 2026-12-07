@@ -30,6 +30,7 @@ create or replace macro app(fact, know) as case
             (know[fact[4]][1]::int+know[fact[6]][1]::int)//2,
             (know[fact[4]][2]::int+know[fact[6]][2]::int)//2,
             ]])
+        else map()
         end
     else map(['error'], [[0, 0]])
 end;
@@ -45,8 +46,12 @@ with recursive rec(know)
 as (
     select map(['typing trick'], [[0,0]])
     union all
-    select map_concat(know, app(fact, know)) next
-    from rec, facts
+    select list_reduce(
+       list_distinct(list_apply(
+               (select array_agg(fact) from facts),
+               lambda fax: app(fax, know))),
+    lambda x, y: map_concat(x, y)) as next
+    from rec
     where len(map_keys(next)) > len(map_keys(know))
     )
 select know['SHOVEL'] from rec where know['SHOVEL'] is not null limit 1;

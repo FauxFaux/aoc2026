@@ -15,43 +15,39 @@ from (select regexp_split_to_table($inp, '\n') line);
 
 create or replace macro app(fact, know) as case
     when fact[3] == 'at' then map([fact[1]], [[fact[4]::int, fact[5]::int]])
-    when fact[5] == 'from' then case
-        when map_contains(know, fact[6])
-            then map([fact[1]], [[
+    when fact[5] == 'from' then map_concat(
+        if(map_contains(know, fact[6]),
+            map([fact[1]], [[
                 -- why is this cast necessary?
                 know[fact[6]][1]::int+(fact[3]::int),
                 know[fact[6]][2]::int+(fact[4]::int),
-            ]])
-        when map_contains(know, fact[1])
-            then map([fact[6]], [[
+            ]]), null),
+        if(map_contains(know, fact[1]),
+            map([fact[6]], [[
             -- why is this cast necessary?
             know[fact[1]][1]::int-(fact[3]::int),
             know[fact[1]][2]::int-(fact[4]::int),
-            ]])
-        else map()
-        end
-    when fact[3] == 'between' then case
+            ]]), null))
+    when fact[3] == 'between' then map_concat(
         -- ? between 4 and 6
-        when map_contains(know, fact[4]) and map_contains(know, fact[6])
-        then map([fact[1]], [[
+        if(map_contains(know, fact[4]) and map_contains(know, fact[6]),
+            map([fact[1]], [[
             (know[fact[4]][1]::int+know[fact[6]][1]::int)//2,
             (know[fact[4]][2]::int+know[fact[6]][2]::int)//2,
-            ]])
+            ]]), null),
         -- 1 between ? and 6
-        when map_contains(know, fact[1]) and map_contains(know, fact[6])
-        then map([fact[4]], [[
+        if(map_contains(know, fact[1]) and map_contains(know, fact[6]),
+            map([fact[4]], [[
             2*(know[fact[1]][1]::int) - know[fact[6]][1]::int,
             2*(know[fact[1]][2]::int) - know[fact[6]][2]::int,
-            ]])
+            ]]), null),
         -- 1 between 4 and ?
-        when map_contains(know, fact[1]) and map_contains(know, fact[4])
-        then map([fact[6]], [[
+        if(map_contains(know, fact[1]) and map_contains(know, fact[4]),
+        map([fact[6]], [[
             2*(know[fact[4]][1]::int) - know[fact[1]][1]::int,
             2*(know[fact[4]][2]::int) - know[fact[1]][2]::int,
-            ]])
-        else map()
-        end
-    else map(['error'], [[0, 0]])
+            ]]), null))
+    else map()
 end;
 
 select app(['A','is','at','10606','13707'], map());
@@ -77,29 +73,25 @@ as (
     )
 select know from rec order by len(map_keys(know)) desc limit 1);
 -- select know['SHOVEL'] from rec where know['SHOVEL'] is not null limit 1;
-select $locs['X'];
 
 create or replace table coords as
     select p[1] x, p[2] y
    from unnest(map_values($locs)) p;
 
-select min(x), max(x), min(y), max(y)
-from coords;
-
 select count(*) from coords;
 
-select * from (
-select *,
-       (select count(*)
-        from coords r
-        where sqrt((r.x - l.x) ^ 2 + (r.y - l.y) ^ 2) < 20) neigh
-               from coords l) order by neigh desc;
+select fact, $locs[fact[1]], $locs[fact[4]], $locs[fact[6]] from facts where fact[3] == 'between'
+and
+(not map_contains($locs, fact[1])
+or not map_contains($locs, fact[4])
+or not map_contains($locs, fact[6]))
+;
 
-copy
-    (select '<svg viewBox="9600 9200 11000 11000" xmlns="http://www.w3.org/2000/svg">'
-     union all
-     select '<circle cx="' || p[1] || '" cy="' || p[2] || '" r="1" fill="black" stroke="none" />'
-     from unnest(map_values($locs)) p
-    union all
-    select '</svg>'
-    ) to 'd07.svg' (header false, quote '', delimiter '');
+select *
+from facts
+where
+    array_contains(fact, 'X')
+   or array_contains(fact, 'Q')
+   or array_contains(fact, 'TJFSK')
+   or array_contains(fact, 'PHHH')
+    or array_contains(fact, 'PB');
